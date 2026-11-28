@@ -1,0 +1,73 @@
+{
+    "categories": [
+        {
+            "id": 0,
+            "name": "Consonants",
+            "label": "C",
+            "content": "b, c, d, f, g, h, k, l, m, n, p, r, s, t, w, z"
+        },
+        {
+            "id": 1,
+            "name": "Vowels",
+            "label": "V",
+            "content": "a, e, i, o, u"
+        },
+        {
+            "id": 2,
+            "name": "Diphthongs",
+            "label": "D",
+            "content": "ou, ai, ea, ee, ie, oo"
+        }
+    ],
+    "groups": [
+        {
+            "id": 0,
+            "label": "N",
+            "name": "Nucleus",
+            "type": "group",
+            "relation": "XOR",
+            "content": "V, D"
+        },
+        {
+            "id": 1,
+            "label": "M",
+            "name": "Middle",
+            "type": "syllable",
+            "relation": "AND",
+            "content": "C, N"
+        },
+        {
+            "id": 2,
+            "label": "E",
+            "name": "End",
+            "type": "syllable",
+            "relation": "AND",
+            "content": "C, N, C"
+        },
+        {
+            "id": 3,
+            "label": "R",
+            "name": "Repeating",
+            "type": "syllGroup",
+            "relation": "OR",
+            "content": "M, M, M"
+        },
+        {
+            "id": 4,
+            "label": "A",
+            "name": "Single syllable",
+            "type": "word",
+            "relation": "AND",
+            "content": "E"
+        },
+        {
+            "id": 5,
+            "label": "B",
+            "name": "Multiple syllables",
+            "type": "word",
+            "relation": "AND",
+            "content": "R, E"
+        }
+    ],
+    "outputLength": 100
+}

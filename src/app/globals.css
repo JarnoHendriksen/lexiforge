@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+    --background: #ffffff;
+    --foreground: #171717;
+
+    --sol-base03: #002b36;
+    --sol-base02: #073642;
+    --sol-base0: #839496;
+    --sol-base2: #eee8d5;
+    --sol-base3: #fdf6e3;
+    --sol-yellow: #b58900;
+    --sol-orange: #cb4b16;
+    --sol-red: #dc322f;
+    --sol-magenta: #d33682;
+    --sol-blue: #268bd2;
+    --sol-cyan: #2aa198;
+    --sol-green: #859900;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --font-sans: var(--font-geist-sans);
+    --font-mono: var(--font-geist-mono);
+
+    /*Solarized palette*/
+    --color-solar-darker: var(--sol-base03);
+    --color-solar-dark: var(--sol-base02);
+    --color-solar-gray: var(--sol-base0);
+    --color-solar-light: var(--sol-base2);
+    --color-solar-lighter: var(--sol-base3);
+    --color-solar-yellow: var(--sol-yellow);
+    --color-solar-orange: var(--sol-orange);
+    --color-solar-red: var(--sol-red);
+    --color-solar-magenta: var(--sol-magenta);
+    --color-solar-blue: var(--sol-blue);
+    --color-solar-cyan: var(--sol-cyan);
+    --color-solar-green: var(--sol-green);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+    :root {
+        --background: #0a0a0a;
+        --foreground: #ededed;
+    }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: Arial, Helvetica, sans-serif;
 }
