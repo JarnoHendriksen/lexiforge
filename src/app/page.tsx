@@ -1,227 +1,160 @@
 "use client";
 import Image from "next/image";
-import React from "react";
 
-import Generate from "./Generator";
+import type { ProjectData, Message } from "@customTypes/data";
 
-import { isValidFormData } from "./types";
-import type * as type from "./types";
+import useProjectData from "@hooks/useProjectData";
+import useStateObj from "@hooks/useStateObj";
+import useTheme from "@hooks/useTheme";
+
+import { Panel, Button } from "@components/common_elements";
+import Categories from "@components/categories";
+import Groups from "@components/groups";
+import MessageBar from "@components/message";
+import { ImportModal } from "@components/import_export";
+
 import getIcon, { initializeIcons } from "./Icons";
 import * as ctx from "./project_context";
-
-import { Panel, Button } from "./components/common_elements";
-import Categories from "./components/categories";
-import Groups from "./components/groups";
-import MessageBar from "./components/message";
-
+import Generate from "./Generator";
 import defaultProject from "./default.json";
-
-function downloadProject(prjName: string, src: string, setMessage: type.StateSetFn<type.Message>) {
-    if (isValidFormData(JSON.parse(src))) {
-        const link = document.createElement("a");
-        link.href = "data:text/plain;charset=utf-8," + encodeURIComponent(src);
-        link.download = prjName + ".json";
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-    } else {
-        console.log("ERROR: Invalid Project file");
-        console.log(JSON.parse(src));
-        setMessage({ visible: true, severity: "Error", message: "Invalid project file." });
-    }
-}
 
 initializeIcons();
 
 export default function Home() {
-    const [theme, setTheme] = React.useState("light");
-    const nextTheme = theme === "light" ? "dark" : "light";
+    const toggleTheme = useTheme();
 
-    const messageState = React.useState({
+    const messageState = useStateObj({
         visible: false,
         severity: "Error",
         message: "Test message.",
-    } as type.Message);
-    const [message, setMessage] = messageState;
+    } as Message);
 
-    /* eslint-disable react-hooks/set-state-in-effect */
-    React.useEffect(() => {
-        if (window?.matchMedia) {
-            if (window?.matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark");
-        }
-    }, []);
+    const project = useProjectData(defaultProject as ProjectData);
 
-    React.useEffect(() => {
-        document.documentElement.dataset.theme = theme;
-    }, [theme]);
+    const resultState = useStateObj(
+        `# Categories
+Each category contains a comma- or semicolon-separated list of letters or letter combinations. Any occurrence of the category's label in the word structure will be replaced by a random item from the list.
 
-    const formState = React.useState(defaultProject as type.ProjectData);
-    const [formData, setFormData] = formState;
+# Structure
+This is where the categories defined above can be combined to form words. These structure elements may contain labels of categories and labels of other structure elements.
+There are four types:
+- Groups: Intended for groups of categories that don't form a whole syllable yet
+- Syllable: These groups do form complete syllables
+- Syllable groups: Used for combining syllables and other groups and categories wthout forming a complete word
+- Word: A complete set of rules that define what a word is. 
 
-    const [result, setResult] = React.useState("");
+There needs to be at least one definition of a word and at least one category for the generator to work. The other group types are optional.`,
+    );
+
+    const importModalState = useStateObj(false);
 
     const handleClickGenerate = () => {
-        const res = Generate(formData);
+        const res = Generate(project.value);
         console.log(res);
-        setResult(res);
+        resultState.set(res);
     };
 
-    const handleFileUpload = async () => {
-        const userAgent = window.navigator.userAgent;
-        const isFirefox = /Firefox/.test(userAgent);
-        const isSafari = /safari/i.test(userAgent) && !/Edge/.test(userAgent);
-        let content;
-
-        // Firefox and Safari don't support showOpenFilePicker, so we simulate clicking an actual file picker input
-        if (isFirefox || isSafari) {
-            const filePicker = document.createElement("input");
-            filePicker.type = "file";
-            filePicker.accept = ".json, .txt";
-
-            filePicker.addEventListener("change", async (ev) => {
-                if (ev.currentTarget === null) return;
-                const files = (ev.currentTarget as HTMLInputElement).files;
-                if (!files) return;
-                const file = files.item(0);
-                if (!file) return;
-                content = await file.text();
-                if (!content) return;
-                const newFormData = JSON.parse(content);
-                if (isValidFormData(newFormData)) {
-                    setFormData(newFormData);
-                } else {
-                    console.log("ERROR: Invalid Project file");
-                    setMessage({ visible: true, severity: "Error", message: "Invalid project file." });
-                }
-                return;
-            });
-
-            document.body.appendChild(filePicker);
-            filePicker.click();
-            document.body.removeChild(filePicker);
-        } else {
-            const pickerOpts = {
-                types: [
-                    {
-                        description: "JSON",
-                        accept: [".json", ".txt"],
-                    },
-                ],
-                excludeAcceptAllOption: true,
-                multiple: false,
-            };
-            // @ts-expect-error showOpenFilePicker is browser-dependent, and is not recognized by VS Code.
-            const [fileHandle] = await window.showOpenFilePicker(pickerOpts);
-            const file = await fileHandle.getFile();
-            content = await file?.text();
-            if (!content) return;
-            const newFormData = JSON.parse(content);
-            if (isValidFormData(newFormData)) {
-                setFormData(newFormData);
-            } else {
-                console.log("ERROR: Invalid Project file.");
-                setMessage({ visible: true, severity: "Error", message: "Invalid project file." });
-            }
-        }
-    };
+    // Make path to logo relative when exporting
+    const logoSrcPrefix = process.env.DEV_BUILD && process.env.DEV_BUILD === "1" ? "/" : "./";
 
     return (
-        <ctx.ThemeContext.Provider value={theme}>
-            <ctx.MessageContext.Provider value={messageState}>
+        <ctx.MessageContext.Provider value={messageState}>
+            <ctx.ProjectContext.Provider value={project}>
                 <MessageBar />
-                <div className="flex flex-col items-center justify-start bg-solar-lighter font-sans dark:bg-solar-darker">
+                <div className="flex flex-col items-center justify-start bg-solar-lighter font-sans dark:bg-solar-darker text-solar-darker dark:text-solar-lighter">
                     <header className="flex flex-row w-full min-h-[10vh] max-h-[10vh] py-8 px-8 items-center justify-between bg-solar-lighter dark:bg-solar-darker">
                         <div className="flex flex-row gap-6 items-center w-[300px]">
                             <Image
                                 className="dark:invert h-[6vh] w-auto"
-                                src="/lexiforge.svg"
+                                src={`${logoSrcPrefix}lexiforge.svg`}
                                 alt="LexiForge Logo"
                                 width={512}
                                 height={512}
                                 priority
                             />
-                            <h1 className="text-3xl xl:text-5xl font-extrabold [font-variant:small-caps] text-solar-darker dark:text-solar-lighter">
+                            <h1 className="text-xl xl:text-5xl font-extrabold [font-variant:small-caps] text-solar-darker dark:text-solar-lighter">
                                 LexiForge
                             </h1>
                         </div>
-                        <div className="flex flex-row gap-4">
+                        <ctx.ModalContext.Provider value={importModalState}>
+                            <ImportModal />
+                        </ctx.ModalContext.Provider>
+                        <div className="flex flex-row gap-1 xl:gap-4">
                             <Button
-                                label={{ icon: getIcon("file-import", true) }}
-                                customStyle="text-3xl hidden xl:block"
+                                label={{ icon: getIcon("file", true) }}
+                                customStyle="text-md xl:text-3xl"
                                 hasBg
-                                onclick={() => handleFileUpload()}
-                            />
-                            <Button
-                                label={{ icon: getIcon("download", true) }}
-                                customStyle="text-3xl hidden xl:block"
-                                hasBg
-                                onclick={() => downloadProject("Test", JSON.stringify(formData, null, 4), setMessage)}
+                                onclick={() => importModalState.set(true)}
                             />
                             <Button
                                 label={{ icon: getIcon("circle-half-stroke", true) }}
-                                customStyle="text-3xl"
+                                customStyle="text-md xl:text-3xl"
                                 hasBg
-                                onclick={() => setTheme(nextTheme)}
+                                onclick={() => toggleTheme()}
                             />
                         </div>
                     </header>
                     <main className="flex w-full overflow-scroll xl:overflow-hidden xl:flex-row flex-col gap-2 items-center justify-start h-[90vh] pb-4 px-4">
-                        <ctx.ProjectContext.Provider value={formState}>
-                            <section className="flex flex-col justify-start items-center xl:h-[85vh] xl:overflow-scroll rounded-lg w-full xl:w-[40vw]  gap-2">
-                                <Panel title="Import/Export" styleClasses="xl:hidden">
-                                    <div className="flex flex-row justify-center items-center gap-2">
-                                        <Button
-                                            label={{ icon: getIcon("file-import", true), label: "Import JSON" }}
-                                            customStyle="text-xl"
-                                            hasBg
-                                            isCompact
-                                            onclick={() => handleFileUpload()}
-                                        />
-                                        <Button
-                                            label={{ icon: getIcon("download", true), label: "Export Project" }}
-                                            customStyle="text-xl"
-                                            hasBg
-                                            isCompact
-                                            onclick={() =>
-                                                downloadProject("Test", JSON.stringify(formData, null, 4), setMessage)
+                        <section className="flex flex-col justify-start items-center xl:h-[85vh] xl:overflow-scroll rounded-lg w-full xl:w-[40vw]  gap-2">
+                            <Panel title="Categories">
+                                <Categories />
+                            </Panel>
+                            <Panel title="Structure">
+                                <Groups />
+                            </Panel>
+                        </section>
+
+                        <Panel title="Output" style="grow h-[85vh]">
+                            <div className="flex flex-col w-full xl:flex-row gap-2 justify-start items-center">
+                                <div className="flex flex-row gap-2 w-full xl:w-auto">
+                                    <label className="flex flex-row justify-center gap-2 px-4 py-2 w-[50%] xl:w-auto bg-solar-lighter dark:bg-solar-darker rounded-lg border border-solar-green dark:border-solar-blue">
+                                        Length
+                                        <input
+                                            type="number"
+                                            value={project.value.outputLength}
+                                            min="1"
+                                            max="1000"
+                                            onChange={(e) =>
+                                                project.set({
+                                                    ...project.value,
+                                                    outputLength: Math.max(
+                                                        1,
+                                                        Math.min(parseInt(e.currentTarget.value), 1000),
+                                                    ),
+                                                })
                                             }
+                                            className="px-2 bg-solar-light dark:bg-solar-dark"
                                         />
-                                    </div>
-                                </Panel>
-                                <Panel title="Categories">
-                                    <Categories />
-                                </Panel>
-                                <Panel title="Structure">
-                                    <Groups />
-                                </Panel>
-                                {/* <Panel title="Settings">
-                        <SettingsPanel />
-                    </Panel> */}
-                            </section>
-                        </ctx.ProjectContext.Provider>
-                        <Panel title="Output" styleClasses="grow h-[85vh]">
-                            <div className="flex flex-row justify-start items-center">
-                                <Button label={{ label: "Generate" }} hasBg onclick={handleClickGenerate} />
-                                <label>
-                                    Length
-                                    <input
-                                        type="number"
-                                        value={formData.outputLength}
-                                        min="1"
-                                        max="1000"
-                                        onChange={(e) =>
-                                            setFormData({ ...formData, outputLength: parseInt(e.currentTarget.value) })
-                                        }
-                                    />
-                                </label>
+                                    </label>
+                                    <label className="flex flex-row justify-center gap-2 px-4 py-2 w-[50%] xl:w-auto bg-solar-lighter dark:bg-solar-darker rounded-lg has-checked:font-bold has-checked:border border-solar-green dark:border-solar-blue">
+                                        Use punctuation
+                                        <input
+                                            type="checkbox"
+                                            checked={project.value.usePunctuation}
+                                            onChange={(e) =>
+                                                project.set({
+                                                    ...project.value,
+                                                    usePunctuation: e.currentTarget.checked,
+                                                })
+                                            }
+                                            className="hidden"
+                                        />
+                                    </label>
+                                </div>
+                                <Button
+                                    label={{ label: "Generate" }}
+                                    hasBg
+                                    onclick={handleClickGenerate}
+                                    customStyle="w-full xl:w-auto"
+                                />
                             </div>
-                            <div className="overflow-scroll rounded-lg p-4 my-2 bg-solar-lighter dark:bg-solar-darker">
-                                {result}
+                            <div className="whitespace-pre-wrap overflow-scroll rounded-lg p-4 my-2 bg-solar-lighter dark:bg-solar-darker border border-solar-green dark:border-solar-blue">
+                                {resultState.value}
                             </div>
                         </Panel>
                     </main>
                 </div>
-            </ctx.MessageContext.Provider>
-        </ctx.ThemeContext.Provider>
+            </ctx.ProjectContext.Provider>
+        </ctx.MessageContext.Provider>
     );
 }

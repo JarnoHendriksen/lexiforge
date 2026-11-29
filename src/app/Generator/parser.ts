@@ -1,4 +1,5 @@
-import type { ProjectData, Grammar, GrammarNode, GroupNode, CategoryNode } from "../types";
+import type { ProjectData } from "@customTypes/data";
+import type { Grammar, GroupNode, CategoryNode } from "@customTypes/grammar";
 
 export default function buildGrammar(data: ProjectData): Grammar {
     const categories = new Map<string, CategoryNode>();

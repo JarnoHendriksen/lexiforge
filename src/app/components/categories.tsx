@@ -1,30 +1,39 @@
 import React, { MouseEventHandler } from "react";
 import { createPortal } from "react-dom";
 
-import getIcon from "../Icons";
-import type { Category, ProjectData, Message, InputEvent, SelectEvent } from "../types";
-import { ProjectContext, ModalContext, CurrentCategory } from "../project_context";
+import type { Category, ProjectData } from "@customTypes/data";
+import type { InputEvent, SelectEvent } from "@customTypes/event";
 
-import { Panel, Button } from "./common_elements";
+import useStateObj from "@hooks/useStateObj";
+
+import getIcon from "@/app/Icons";
+import { ProjectContext, ModalContext, CurrentCategory } from "@/app/project_context";
+
+import { Button, Modal } from "./common_elements";
 
 export function CategoryItem({ idx }: { idx: number }) {
-    const [formData, setFormData] = React.useContext(ProjectContext);
-    const [, setModalOpen] = React.useContext(ModalContext);
-    const [, setCurrentCategory] = React.useContext(CurrentCategory);
+    const project = React.useContext(ProjectContext);
+    const modalOpen = React.useContext(ModalContext);
+    const currentCategory = React.useContext(CurrentCategory);
 
-    const category = formData.categories.filter((item) => item.id === idx).at(0);
+    const category = project.value.categories.filter((item) => item.id === idx).at(0);
     if (category === undefined) return null;
 
     const label = category.label;
 
     const handleClickEdit = () => {
-        setModalOpen(true);
-        setCurrentCategory(idx);
+        modalOpen.set(true);
+        currentCategory.set(idx);
     };
 
     const handleDelete = () => {
-        setFormData({ ...formData, categories: formData.categories.filter((i) => i.id !== idx) });
+        project.set({
+            ...project.value,
+            categories: project.value.categories.filter((i) => i.id !== idx),
+        });
     };
+
+    const deletable = project.value.categories.length === 1;
 
     return (
         <div className="flex flex-row justify-between items-center px-8 py-0 w-full cursor-default hover:bg-solar-lighter dark:hover:bg-solar-darker">
@@ -41,7 +50,7 @@ export function CategoryItem({ idx }: { idx: number }) {
                 <Button
                     label={{ icon: getIcon("trash", true) }}
                     onclick={handleDelete}
-                    customStyle="hover:text-solar-red"
+                    customStyle={`hover:text-solar-red ${deletable ? "invisible" : "visible"}`}
                 />
             </span>
         </div>
@@ -57,13 +66,13 @@ export function CategoryModal({
     isOpen: boolean;
     onClose: MouseEventHandler<HTMLButtonElement>;
 }) {
-    const [formData, setFormData] = React.useContext(ProjectContext);
-    const [newFormData, setNewFormData] = React.useState({} as ProjectData);
+    const project = React.useContext(ProjectContext);
+    const newProjectData = useStateObj({} as ProjectData);
 
     /* eslint-disable react-hooks/set-state-in-effect */
     React.useEffect(() => {
-        setNewFormData(JSON.parse(JSON.stringify(formData)));
-    }, [formData]);
+        newProjectData.set(JSON.parse(JSON.stringify(project.value)));
+    }, [project.value]);
 
     if (!isOpen) return null;
     const optionFontFamily = {
@@ -71,21 +80,21 @@ export function CategoryModal({
         fontSize: "1.2em",
     };
 
-    if (Object.keys(newFormData).length === 0) {
-        setNewFormData(JSON.parse(JSON.stringify(formData)));
+    if (Object.keys(newProjectData.value).length === 0) {
+        newProjectData.set(JSON.parse(JSON.stringify(project.value)));
     }
 
     const catLabels = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
     const labelTaken = (label: string) => {
-        const catsWithLabel = formData.categories.filter((c) => c.label === label);
-        const groupsWithLabel = formData.groups.filter((g) => g.label === label);
+        const catsWithLabel = project.value.categories.filter((c) => c.label === label);
+        const groupsWithLabel = project.value.groups.filter((g) => g.label === label);
         return catsWithLabel.length + groupsWithLabel.length > 0;
     };
 
     const handleOnChange = (e: InputEvent | SelectEvent) => {
         const newVal = e.currentTarget.value;
-        const tempData = { ...newFormData };
+        const tempData = { ...newProjectData.value };
         const target = e.currentTarget.name;
 
         if (target.includes("catLabel")) {
@@ -96,66 +105,78 @@ export function CategoryModal({
             tempData.categories.filter((item) => item.id === idx)[0].content = newVal.replace(/[^\w_\ ,;]/g, "");
         }
 
-        setNewFormData(tempData);
+        newProjectData.set(tempData);
     };
 
     return createPortal(
-        <div className="fixed top-0 left-0 right-0 bottom-0 flex flex-row justify-center items-center">
-            {Object.keys(newFormData).length > 0 && (
-                <Panel
+        <>
+            {Object.keys(newProjectData.value).length > 0 && (
+                <Modal
                     title="Edit Category"
-                    styleClasses="max-w-[95vw]! min-h-[95vh]! xl:max-w-[50vw]! xl:min-h-[80vh]! border border-solar-green"
+                    style="max-w-[95vw]! min-h-[95vh]! xl:max-w-[50vw]! xl:min-h-[80vh]! border border-solar-green"
                 >
-                    <fieldset className="flex flex-row justify-start items-center gap-2 px-4 py-2 pb-4 w-full bg-solar-darker border border-solar-green dark:border-solar-blue rounded-lg">
-                        <legend>Category Name</legend>
+                    <div className="flex flex-col w-full">
+                        <fieldset className="flex flex-row justify-start items-center gap-2 px-4 py-2 pb-4 w-full bg-solar-lighter dark:bg-solar-darker border border-solar-green dark:border-solar-blue rounded-lg">
+                            <legend>Category Name</legend>
 
-                        <select
-                            name={"catLabel" + idx}
-                            value={newFormData.categories.filter((item) => item.id === idx).at(0)?.label ?? "None"}
-                            onChange={handleOnChange}
-                            className="rounded-l-lg px-3 py-2 font-sans bg-solar-light dark:bg-solar-dark"
-                        >
-                            <optgroup style={optionFontFamily}>
-                                {catLabels.map((c, i) => (
-                                    <option key={i} value={c} disabled={labelTaken(c)}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </optgroup>
-                        </select>
+                            <select
+                                name={"catLabel" + idx}
+                                value={
+                                    newProjectData.value.categories.filter((item) => item.id === idx).at(0)?.label ??
+                                    "None"
+                                }
+                                onChange={handleOnChange}
+                                className="rounded-l-lg px-3 py-2 w-[25%] xl:w-auto font-sans bg-solar-light dark:bg-solar-dark"
+                            >
+                                <optgroup style={optionFontFamily}>
+                                    {catLabels.map((c, i) => (
+                                        <option key={i} value={c} disabled={labelTaken(c)}>
+                                            {c}
+                                        </option>
+                                    ))}
+                                </optgroup>
+                            </select>
 
-                        <input
-                            type="text"
-                            name={"catName" + idx}
-                            value={newFormData.categories.filter((item) => item.id === idx).at(0)?.name ?? "None"}
-                            onChange={handleOnChange}
-                            className="rounded-r-lg px-3 py-2 grow font-sans bg-solar-light dark:bg-solar-dark"
-                        />
-                    </fieldset>
-                    <fieldset className="flex flex-row justify-center items-center gap-2 px-4 py-2 pb-4 mb-4 w-full bg-solar-darker border border-solar-green dark:border-solar-blue rounded-lg">
-                        <legend>Content</legend>
-                        <input
-                            type="text"
-                            name={"catContent" + idx}
-                            value={newFormData.categories.filter((item) => item.id === idx).at(0)?.content ?? "None"}
-                            onChange={handleOnChange}
-                            className="rounded-lg px-3 py-2 grow font-sans bg-solar-light dark:bg-solar-dark"
-                        />
-                    </fieldset>
+                            <input
+                                type="text"
+                                name={"catName" + idx}
+                                value={
+                                    newProjectData.value.categories.filter((item) => item.id === idx).at(0)?.name ??
+                                    "None"
+                                }
+                                onChange={handleOnChange}
+                                className="rounded-r-lg px-3 py-2 w-[75%] xl:w-full font-sans bg-solar-light dark:bg-solar-dark"
+                            />
+                        </fieldset>
+
+                        <fieldset className="flex flex-row justify-center items-center gap-2 px-4 py-2 pb-4 mb-4 w-full bg-solar-lighter dark:bg-solar-darker border border-solar-green dark:border-solar-blue rounded-lg">
+                            <legend>Content</legend>
+                            <input
+                                type="text"
+                                name={"catContent" + idx}
+                                value={
+                                    newProjectData.value.categories.filter((item) => item.id === idx).at(0)?.content ??
+                                    "None"
+                                }
+                                onChange={handleOnChange}
+                                className="rounded-lg px-3 py-2 grow font-sans bg-solar-light dark:bg-solar-dark"
+                            />
+                        </fieldset>
+                    </div>
 
                     <span>
                         <Button
                             label={{ label: "Cancel" }}
                             onclick={(e) => {
-                                setNewFormData({} as ProjectData);
+                                newProjectData.set({} as ProjectData);
                                 onClose(e);
                             }}
                         />
                         <Button
                             label={{ label: "Save" }}
                             onclick={(e) => {
-                                setFormData(newFormData);
-                                setNewFormData({} as ProjectData);
+                                project.set(newProjectData.value);
+                                newProjectData.set({} as ProjectData);
                                 onClose(e);
                             }}
                             hasBg
@@ -163,37 +184,37 @@ export function CategoryModal({
                         <Button
                             label={{ label: "Delete" }}
                             onclick={(e) => {
-                                setFormData({
-                                    ...formData,
-                                    categories: formData.categories.filter((item) => item.id !== idx),
+                                project.set({
+                                    ...project.value,
+                                    categories: project.value.categories.filter((item) => item.id !== idx),
                                 });
-                                setNewFormData({} as ProjectData);
+                                newProjectData.set({} as ProjectData);
                                 onClose(e);
                             }}
                             customStyle="text-solar-red hover:underline"
                         />
                     </span>
-                </Panel>
+                </Modal>
             )}
-        </div>,
+        </>,
         document.body,
     );
 }
 
 export default function Categories() {
-    const [formData, setFormData] = React.useContext(ProjectContext);
-    const [modalOpen, setModalOpen] = React.useState(false);
-    const [currentCategory, setCurrentCategory] = React.useState(0);
-    const [nextID, setNextID] = React.useState(0);
+    const project = React.useContext(ProjectContext);
+    const modalOpen = useStateObj(false);
+    const currentCategory = useStateObj(0);
+    const nextID = useStateObj(10);
 
-    const categories = formData.categories.map((item) => <CategoryItem key={item.id} idx={item.id} />);
+    const categories = project.value.categories.map((item) => <CategoryItem key={item.id} idx={item.id} />);
 
     const getNextAvailableLabel = () => {
         const labels = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
         for (const c of labels) {
-            const catsWithLabel = formData.categories.filter((cat) => cat.label === c);
-            const groupsWithLabel = formData.groups.filter((g) => g.label === c);
+            const catsWithLabel = project.value.categories.filter((cat) => cat.label === c);
+            const groupsWithLabel = project.value.groups.filter((g) => g.label === c);
             if (catsWithLabel.length === 0 && groupsWithLabel.length === 0) return c;
         }
 
@@ -202,18 +223,18 @@ export default function Categories() {
 
     const handleAddCategory = () => {
         const newCategory: Category = {
-            id: nextID,
+            id: nextID.value,
             name: "New Category",
             label: getNextAvailableLabel(),
             content: "",
         };
-        setFormData({ ...formData, categories: [...formData.categories, newCategory] });
-        setNextID(nextID + 1);
+        project.set({ ...project.value, categories: [...project.value.categories, newCategory] });
+        nextID.set(nextID.value + 1);
     };
 
     return (
-        <ModalContext.Provider value={[modalOpen, setModalOpen]}>
-            <CurrentCategory.Provider value={[currentCategory, setCurrentCategory]}>
+        <ModalContext.Provider value={modalOpen}>
+            <CurrentCategory.Provider value={currentCategory}>
                 {categories}
                 <div className="flex justify-center items-center w-full">
                     <Button
@@ -224,7 +245,11 @@ export default function Categories() {
                         customStyle="px-4 py-1"
                     />
                 </div>
-                <CategoryModal idx={currentCategory} isOpen={modalOpen} onClose={() => setModalOpen(false)} />
+                <CategoryModal
+                    idx={currentCategory.value}
+                    isOpen={modalOpen.value}
+                    onClose={() => modalOpen.set(false)}
+                />
             </CurrentCategory.Provider>
         </ModalContext.Provider>
     );
