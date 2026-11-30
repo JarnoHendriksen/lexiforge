@@ -69,5 +69,6 @@
             "content": "R, E"
         }
     ],
-    "outputLength": 100
+    "outputLength": 100,
+    "usePunctuation": false
 }

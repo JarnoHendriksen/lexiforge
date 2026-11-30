@@ -24,6 +24,7 @@ export function isValidFormData(data: any): boolean {
         data.categories && data.categories.reduce((acc: any, val: any) => acc && isValidCategory(val));
     const validGroups = data.groups && data.groups.reduce((acc: any, val: any) => acc && isValidGroup(val));
     const hasOutputLength = data.outputLength && typeof data.outputLength == "number";
+    const hasUsePunctuation = data.usePunctuation !== undefined && typeof data.usePunctuation == "boolean";
 
-    return validCategories && validGroups && hasOutputLength && Object.keys(data).length === 3;
+    return validCategories && validGroups && hasOutputLength && hasUsePunctuation && Object.keys(data).length === 4;
 }
