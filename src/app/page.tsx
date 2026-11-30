@@ -49,9 +49,21 @@ There needs to be at least one definition of a word and at least one category fo
     const importModalState = useStateObj(false);
 
     const handleClickGenerate = () => {
-        const res = Generate(project.value);
+        const [res, msgs] = Generate(project.value);
+        msgs.forEach((m) => console.log(`${m.severity}: ${m.message}`));
         console.log(res);
         resultState.set(res);
+        const errors = msgs
+            .filter((m) => m.severity === "Error")
+            .map((m) => m.message)
+            .join(". ");
+        const warns = msgs
+            .filter((m) => m.severity === "Warning")
+            .map((m) => m.message)
+            .join(". ");
+
+        if (errors !== "") messageState.set({ visible: true, severity: "Error", message: errors });
+        else if (warns !== "") messageState.set({ visible: true, severity: "Warning", message: warns });
     };
 
     // Make path to logo relative when exporting
@@ -148,7 +160,7 @@ There needs to be at least one definition of a word and at least one category fo
                                     customStyle="w-full xl:w-auto"
                                 />
                             </div>
-                            <div className="whitespace-pre-wrap overflow-scroll rounded-lg p-4 my-2 bg-solar-lighter dark:bg-solar-darker border border-solar-green dark:border-solar-blue">
+                            <div className="whitespace-pre-wrap overflow-scroll rounded-lg p-4 my-2 w-full min-h-[11.2rem] bg-solar-lighter dark:bg-solar-darker border border-solar-green dark:border-solar-blue">
                                 {resultState.value}
                             </div>
                         </Panel>

@@ -1,4 +1,4 @@
-import type { GroupType, GroupRelation } from "@customTypes/data";
+import type { GroupType, GroupRelation, Message } from "@customTypes/data";
 
 export interface CategoryNode {
     kind: "category";
@@ -24,4 +24,5 @@ export interface Grammar {
     categories: Map<string, CategoryNode>;
     groups: Map<string, GroupNode>;
     words: GroupNode[];
+    messages: Message[];
 }

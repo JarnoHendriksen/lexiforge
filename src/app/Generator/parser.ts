@@ -1,14 +1,20 @@
-import type { ProjectData } from "@customTypes/data";
+import type { ProjectData, Message } from "@customTypes/data";
 import type { Grammar, GroupNode, CategoryNode } from "@customTypes/grammar";
 
 export default function buildGrammar(data: ProjectData): Grammar {
     const categories = new Map<string, CategoryNode>();
     const groups = new Map<string, GroupNode>();
+    const messages: Message[] = [];
 
     // First pass: parse categories and groups
     for (const category of data.categories) {
-        if (categories.has(category.label)) {
+        if (categories.has(category.label) || data.groups.filter((i) => i.label === category.label).length > 0) {
             console.log("Skipping duplicate category.");
+            messages.push({
+                visible: true,
+                severity: "Warning",
+                message: `Skipped label detected: ${category.label}.`,
+            });
             continue;
         }
 
@@ -25,8 +31,9 @@ export default function buildGrammar(data: ProjectData): Grammar {
     }
 
     for (const group of data.groups) {
-        if (groups.has(group.label)) {
+        if (groups.has(group.label) || categories.has(group.label)) {
             console.log("Skipping duplicate group");
+            messages.push({ visible: true, severity: "Warning", message: `Skipped duplicate label: ${group.label}.` });
             continue;
         }
 
@@ -50,15 +57,22 @@ export default function buildGrammar(data: ProjectData): Grammar {
             .map((ref) => ref.trim())
             .filter(Boolean);
 
-        node.children = references.map((ref) => {
-            const child = categories.get(ref) ?? groups.get(ref);
+        node.children = references
+            .map((ref) => {
+                const child = categories.get(ref) ?? groups.get(ref);
 
-            if (!child) {
-                throw new Error(`Unknown reference "${ref}" in group "${group.label}"`);
-            }
+                if (!child) {
+                    messages.push({
+                        visible: true,
+                        severity: "Warning",
+                        message: `Skipped unknown label: ${group.label}.`,
+                    });
+                    return null;
+                }
 
-            return child;
-        });
+                return child;
+            })
+            .filter((i) => i !== null);
     }
 
     const words = [...groups.values()].filter((g) => g.type === "word");
@@ -67,5 +81,6 @@ export default function buildGrammar(data: ProjectData): Grammar {
         categories,
         groups,
         words,
+        messages,
     };
 }

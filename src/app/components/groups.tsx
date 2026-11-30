@@ -417,7 +417,7 @@ export function GroupModal({
                         <Button
                             label={{ label: "Save" }}
                             onclick={(e) => {
-                                if (isContentValid) {
+                                if (isContentValid.value) {
                                     project.set(newProjectData.value);
                                     newProjectData.set({} as ProjectData);
                                     onClose(e);
